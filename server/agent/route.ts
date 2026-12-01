@@ -22,6 +22,7 @@ import { createSpotTools, createMemoTools } from "./tools.ts";
 import { runChatAgent, spotSystemPrompt } from "./runner.ts";
 import { t as tr, tc, translateError, PROMPT_LANG_NAME, type Lang } from "../i18n.ts";
 import type { AgentImage, EmitFn } from "./runner.ts";
+import { CreditsDepletedError } from "./providerError.ts";
 import { MissingApiKeyError, UsageLimitExceededError, resolveAiKey, recordUsage } from "../apiKeys.ts";
 import * as memoRepo from "../../db/memo-repo.ts";
 import {
@@ -89,6 +90,7 @@ const WEBSEARCH_API_KEY = process.env.WEBSEARCH_API_KEY ?? "";
 function toChatError(lang: Lang, err: unknown): { message: string; code?: "missing_key" | "limit_exceeded" } {
   if (err instanceof UsageLimitExceededError) return { message: translateError(lang, err), code: "limit_exceeded" };
   if (err instanceof MissingApiKeyError) return { message: translateError(lang, err), code: "missing_key" };
+  if (err instanceof CreditsDepletedError) return { message: translateError(lang, err) };
   return { message: tr(lang, "chat.agentError", { msg: err instanceof Error ? err.message : String(err) }) };
 }
 
@@ -208,6 +210,13 @@ export function registerSpotChatRoute(app: Hono): void {
         await recordUsage(userId, resolved.source, costUSD);
         await emit("done", {});
       } catch (err) {
+        // 途中のターンで API エラーになっても、それまでに消費したコストは月次集計へ加算する
+        // （加算しないと共有キーの上限チェックをすり抜けられる）。
+        if (costUSD > 0) {
+          await recordUsage(userId, resolved.source, costUSD).catch((e) =>
+            console.error("[agent] failed to record usage after error:", e),
+          );
+        }
         await emit("error", toChatError(lang, err));
       }
     });
@@ -332,6 +341,13 @@ export function registerMemoChatRoute(app: Hono): void {
         await recordUsage(userId, resolved.source, costUSD);
         await emit("done", {});
       } catch (err) {
+        // 途中のターンで API エラーになっても、それまでに消費したコストは月次集計へ加算する
+        // （加算しないと共有キーの上限チェックをすり抜けられる）。
+        if (costUSD > 0) {
+          await recordUsage(userId, resolved.source, costUSD).catch((e) =>
+            console.error("[agent] failed to record usage after error:", e),
+          );
+        }
         await emit("error", toChatError(lang, err));
       }
     });

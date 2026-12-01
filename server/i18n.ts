@@ -123,6 +123,12 @@ const MESSAGES = {
     fr: "Les fonctions IA sont indisponibles. Enregistrez votre propre clé API (BYOK) ; aucune clé partagée n'est configurée.",
     zh: "AI 功能不可用。请注册自己的 API 密钥（BYOK）；未配置共享密钥。",
   },
+  "ai.creditsDepleted": {
+    ja: "Gemini API のクレジット残高が不足しているため、AI が応答できませんでした。API キーを発行した AI Studio プロジェクト（https://ai.studio/projects）で、前払いクレジットの残高を確認してください。",
+    en: "The AI could not respond because the Gemini API prepayment credits are depleted. Check the credit balance of the AI Studio project that issued the API key (https://ai.studio/projects).",
+    fr: "L'IA n'a pas pu répondre car les crédits prépayés de l'API Gemini sont épuisés. Vérifiez le solde du projet AI Studio qui a émis la clé API (https://ai.studio/projects).",
+    zh: "Gemini API 的预付费额度已用尽，AI 无法回复。请在签发 API 密钥的 AI Studio 项目（https://ai.studio/projects）中查看预付费余额。",
+  },
   "ai.keyUnresolved": { ja: "API キーが解決できませんでした。", en: "Could not resolve an API key.", fr: "Impossible de déterminer une clé API.", zh: "无法确定 API 密钥。" },
   "ai.modelUnresolved": {
     ja: "モデル \"{{model}}\" を解決できません。GEMINI_MODEL に有効なモデル ID を設定してください（例: gemini-3.8-flash, gemini-3.6-flash, gemini-flash-latest）。",

@@ -21,6 +21,7 @@ import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { getModel } from "@earendil-works/pi-ai/compat";
 import { MissingApiKeyError } from "../apiKeys.ts";
 import { PROMPT_LANG_NAME, type Lang } from "../i18n.ts";
+import { toModelError } from "./providerError.ts";
 
 // キー解決（BYOK / 共有キー）は apiKeys.ts に集約。ここは渡されたキーで動くだけ。
 export { MissingApiKeyError } from "../apiKeys.ts";
@@ -216,6 +217,9 @@ export async function runChatAgent({
       else signal.addEventListener("abort", onAbort, { once: true });
     }
 
+    // session.prompt() は API エラーでも例外を投げず、stopReason: "error" で終わる。
+    // ここに記録しておき、prompt 完了後に例外へ変換する（そうしないと無応答のまま done になる）。
+    let modelErrorMessage: string | undefined;
     const unsubscribe = session.subscribe((event) => {
       void (async () => {
         try {
@@ -231,6 +235,8 @@ export async function runChatAgent({
               detail: summarizeToolInput(event.toolName, event.args),
             });
           } else if (event.type === "turn_end") {
+            const msg = event.message as { stopReason?: string; errorMessage?: string } | undefined;
+            if (msg?.stopReason === "error") modelErrorMessage = msg.errorMessage ?? "";
             await emit("usage", extractUsage(event.message));
           }
         } catch {
@@ -248,6 +254,11 @@ export async function runChatAgent({
     } finally {
       unsubscribe();
       signal?.removeEventListener?.("abort", onAbort);
+    }
+
+    if (modelErrorMessage !== undefined) {
+      console.error(`[agent] model call failed (${PROVIDER}/${MODEL_ID}): ${modelErrorMessage}`);
+      throw toModelError(modelErrorMessage);
     }
 
     return session.sessionFile;

@@ -210,6 +210,13 @@ export function registerSpotChatRoute(app: Hono): void {
         await recordUsage(userId, resolved.source, costUSD);
         await emit("done", {});
       } catch (err) {
+        // 途中のターンで API エラーになっても、それまでに消費したコストは月次集計へ加算する
+        // （加算しないと共有キーの上限チェックをすり抜けられる）。
+        if (costUSD > 0) {
+          await recordUsage(userId, resolved.source, costUSD).catch((e) =>
+            console.error("[agent] failed to record usage after error:", e),
+          );
+        }
         await emit("error", toChatError(lang, err));
       }
     });
@@ -334,6 +341,13 @@ export function registerMemoChatRoute(app: Hono): void {
         await recordUsage(userId, resolved.source, costUSD);
         await emit("done", {});
       } catch (err) {
+        // 途中のターンで API エラーになっても、それまでに消費したコストは月次集計へ加算する
+        // （加算しないと共有キーの上限チェックをすり抜けられる）。
+        if (costUSD > 0) {
+          await recordUsage(userId, resolved.source, costUSD).catch((e) =>
+            console.error("[agent] failed to record usage after error:", e),
+          );
+        }
         await emit("error", toChatError(lang, err));
       }
     });
